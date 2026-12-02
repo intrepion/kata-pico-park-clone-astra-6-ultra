@@ -16,6 +16,12 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm run check
+      - name: Install locked coverage tooling
+        if: github.event_name == 'pull_request'
+        run: npm ci --prefix .github/coverage --ignore-scripts --no-audit --no-fund
+      - name: Report authored gameplay coverage
+        if: github.event_name == 'pull_request'
+        run: node .github/coverage/run.mjs /tmp/pocket-pals-coverage.json
       - uses: actions/upload-artifact@v4.6.2
         if: failure()
         with:
