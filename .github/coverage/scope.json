@@ -1,0 +1,12 @@
+{
+  "scope": {
+    "src/audio.ts": "module",
+    "src/game.ts": "module",
+    "src/icons.ts": "module",
+    "src/levels.ts": "module",
+    "src/main.ts": "module",
+    "src/render.ts": "module",
+    "src/storage.ts": "module"
+  },
+  "emitFallback": true
+}
