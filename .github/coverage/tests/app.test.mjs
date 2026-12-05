@@ -299,3 +299,78 @@ test("Pocket Pals real app starts, moves both pals, pauses and persists solo pre
   await click("fullscreen-button");
   assert.match(get("#game-toast").textContent, /isn’t available/);
 });
+
+test("Help preserves an existing pause; keyboard activation and repeats do not move either pal", async () => {
+  await import("../../../src/main.ts");
+  const stage = get("#game-stage"),
+    overlay = get("#game-overlay"),
+    dialog = get("#help-dialog");
+  get("#level-list").emit("click", { target: target({ level: "0" }) });
+  overlay.emit("click", { target: target({ action: "start" }) });
+  win.emit("blur");
+  doc.hidden = false;
+  doc.emit("visibilitychange");
+  assert.equal(stage.dataset.status, "paused");
+  click("help-button");
+  assert.equal(dialog.open, true);
+  dialog.emit("click", { clientX: 300, clientY: 200 });
+  assert.equal(dialog.open, true);
+  key("Escape");
+  assert.equal(dialog.open, true);
+  dialog.emit("click", { clientX: 601, clientY: 200 });
+  assert.equal(dialog.open, false);
+  assert.equal(stage.dataset.status, "paused");
+  key("KeyP", "keydown", { repeat: true });
+  assert.equal(stage.dataset.status, "paused");
+  key("KeyP");
+  assert.equal(stage.dataset.status, "playing");
+  key("Escape", "keydown", { metaKey: true });
+  assert.equal(stage.dataset.status, "playing");
+
+  click("coop-mode");
+  assert.match(get("#game-toast").textContent, /Peach: A/);
+  const peachStartY = current.players[0].y;
+  key("Space", "keydown", { target: get("#hint-button") });
+  steps(1);
+  key("Space", "keyup");
+  assert.equal(current.players[0].y, peachStartY);
+  click("touch-switch");
+  assert.equal(JSON.parse(stored.get("pocket-pals:v1")).mode, "solo");
+  assert.match(get("#game-toast").textContent, /Mint/);
+  key("KeyQ", "keydown", { repeat: true });
+  assert.match(get("#game-toast").textContent, /Mint/);
+  key("KeyQ");
+  assert.match(get("#game-toast").textContent, /Peach/);
+  steps(19);
+  assert.equal(get("#game-toast").classes.has("visible"), false);
+  win.emit("blur");
+  win.emit("blur");
+  assert.equal(stage.dataset.status, "paused");
+  overlay.emit("click", { target: target({ action: "resume" }) });
+  assert.equal(stage.dataset.status, "playing");
+});
+
+test("Final meadow win shows collected stars and its next action returns to the first puzzle", async () => {
+  await import("../../../src/main.ts");
+  const stage = get("#game-stage"),
+    overlay = get("#game-overlay");
+  get("#level-list").emit("click", { target: target({ level: "5" }) });
+  assert.equal(get("#level-number").textContent, "06");
+  overlay.emit("click", { target: target({ action: "start" }) });
+  // Restore a reached puzzle checkpoint; exercise real win detection and UI.
+  current.hasKey = true;
+  current.stars[0] = true;
+  current.deaths = 1;
+  const door = current.level.exit;
+  for (const [i, p] of current.players.entries())
+    Object.assign(p, { x: door.x + 4 + i * 27, y: door.y + 30, vx: 0, vy: 0 });
+  steps(1);
+  assert.equal(stage.dataset.status, "won");
+  assert.match(overlay.innerHTML, /THE MEADOW, MASTERED/);
+  assert.match(overlay.innerHTML, /class="[^"]*collected/);
+  assert.match(overlay.innerHTML, /1 retry</);
+  assert.match(overlay.innerHTML, /Back to the meadow/);
+  overlay.emit("click", { target: target({ action: "next" }) });
+  assert.equal(stage.dataset.status, "ready");
+  assert.equal(get("#level-number").textContent, "01");
+});
