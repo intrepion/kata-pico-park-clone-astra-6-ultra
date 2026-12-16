@@ -374,3 +374,61 @@ test("Final meadow win shows collected stars and its next action returns to the 
   assert.equal(stage.dataset.status, "ready");
   assert.equal(get("#level-number").textContent, "01");
 });
+
+test("startup, a fall, and a short frame keep controller feedback in sync", async () => {
+  await import("../../../src/main.ts");
+  const stage = get("#game-stage");
+  const overlay = get("#game-overlay");
+  get("#level-list").emit("click", { target: target({ level: "0" }) });
+  const initial = current;
+  get("#level-list").emit("click", { target: { closest: () => null } });
+  key("Escape");
+  key("KeyA");
+  assert.equal(current, initial);
+  assert.equal(stage.dataset.status, "ready");
+  click("coop-mode");
+  const dialog = get("#help-dialog");
+  click("help-button");
+  dialog.emit("click", { target: target({}), clientX: 700, clientY: 500 });
+  assert.equal(dialog.open, true);
+  click("help-done");
+  assert.equal(stage.dataset.status, "ready");
+  devicePixelRatio = 0;
+  win.emit("resize");
+  assert.deepEqual(
+    render.filter(([command]) => command === "transform").at(-1),
+    ["transform", 1, 0, 0, 1, 0, 0],
+  );
+  overlay.emit("click", { target: target({ action: "start" }) });
+  key("KeyR", "keydown", { repeat: true });
+  assert.equal(current, initial);
+  const { GameAudio } = await import("../../../src/audio.ts");
+  const audio = new GameAudio();
+  audio.unlock();
+  const before = notes.length;
+  audio.play("retired-event");
+  assert.equal(notes.length, before);
+  current.players[0].y = 700;
+  steps(1);
+  assert.equal(current.deaths, 1);
+  assert.match(get("#game-toast").textContent, /No pal left behind/);
+  const elapsed = current.elapsed;
+  queue.shift()((now += 8));
+  assert.ok(current.elapsed < elapsed + 0.02);
+  assert.equal(stage.dataset.status, "playing");
+  click("help-button");
+  let canceled = false;
+  dialog.emit("cancel", {
+    preventDefault() {
+      canceled = true;
+    },
+  });
+  assert.equal(canceled, true);
+  assert.equal(dialog.open, false);
+  assert.equal(stage.dataset.status, "playing");
+  const attempts = current;
+  click("restart-button");
+  assert.notEqual(current, attempts);
+  assert.equal(current.deaths, 0);
+  devicePixelRatio = 2.5;
+});
