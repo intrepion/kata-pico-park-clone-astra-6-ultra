@@ -330,3 +330,109 @@ test("level 6 can be completed with two weight transfers and a boost", () => {
   assert.equal(state.status, "won");
   assert.equal(state.deaths, 0);
 });
+
+test("default and invalid levels open the first room, and idle state transitions do not start play", () => {
+  const ready = createGame();
+  assert.equal(ready.level, LEVELS[0]);
+  assert.equal(createGame(Number.NaN).level, ready.level);
+  assert.equal(createGame(Number.POSITIVE_INFINITY).level, ready.level);
+  pauseGame(ready);
+  resumeGame(ready);
+  assert.equal(restartGame(ready).status, "ready");
+  startGame(ready);
+  pauseGame(ready);
+  startGame(ready);
+  assert.equal(ready.status, "paused");
+  resumeGame(ready);
+  assert.equal(ready.status, "playing");
+});
+
+test("sparse controls leave the other cat still and the top boundary stops upward motion", () => {
+  const state = play();
+  const [first, partner] = state.players;
+  Object.assign(first!, { x: 90, y: 0.5, vy: -400, grounded: false });
+  const previous = partner!.x;
+  stepGame(state, [input({ right: true })], 1 / 120);
+  assert.equal(first!.y, 0);
+  assert.equal(first!.vy, 0);
+  assert.ok(first!.x > 90);
+  assert.equal(partner!.x, previous);
+});
+
+test("a left-moving cat stops on the outside of a raised platform", () => {
+  const state = play();
+  const first = state.players[0]!;
+  const ledge = state.level.platforms[1]!;
+  first.x = ledge.x + ledge.w + 0.5;
+  first.y = ledge.y - 10;
+  frames(state, 1, { left: true });
+  assert.equal(first.x, ledge.x + ledge.w);
+  assert.equal(first.vx, 0);
+});
+
+test("a cat jumping from below bumps into its partner rather than passing through", () => {
+  const state = play();
+  const [first, second] = state.players;
+  Object.assign(first!, { x: 80, y: 240, vy: 0 });
+  Object.assign(second!, { x: 80, y: 282.5, vy: -700 });
+  frames(state, 1);
+  assert.equal(second!.y, first!.y + first!.h);
+  assert.equal(second!.vy, 0);
+  assert.equal(state.events.includes("death"), false);
+});
+
+test("cats separate without leaving the room when one is pinned to either wall", () => {
+  for (const side of ["left", "right"]) {
+    const state = play();
+    const [first, second] = state.players;
+    if (side === "left") {
+      first!.x = 1;
+      second!.x = 0;
+    } else {
+      first!.x = WIDTH - first!.w - 1;
+      second!.x = WIDTH - second!.w;
+    }
+    frames(state, 1);
+    const [left, right] = state.players.slice().sort((a, b) => a.x - b.x);
+    assert.ok(left!.x >= 0);
+    assert.equal(left!.x + left!.w, right!.x);
+    assert.ok(right!.x + right!.w <= WIDTH);
+  }
+});
+
+test("rising into a ledge stops a solo jump at its underside", () => {
+  const state = play();
+  const ledge = state.level.platforms[1]!;
+  const first = state.players[0]!;
+  Object.assign(first, {
+    x: ledge.x + 10,
+    y: ledge.y + ledge.h + 0.5,
+    vy: -300,
+    grounded: false,
+  });
+  frames(state, 1);
+  assert.equal(first.y, ledge.y + ledge.h);
+  assert.equal(first.vy, 0);
+});
+
+test("a falling rider can land on a ledge when the base cat falls past its edge", () => {
+  const state = play();
+  const ledge = state.level.platforms[1]!;
+  const [rider, base] = state.players;
+  Object.assign(base!, {
+    x: ledge.x - base!.w - 1,
+    y: ledge.y - 0.5,
+    vy: 300,
+    grounded: false,
+  });
+  Object.assign(rider!, {
+    x: ledge.x - 12,
+    y: base!.y - rider!.h,
+    vy: 300,
+    grounded: false,
+  });
+  frames(state, 1);
+  assert.ok(base!.y > ledge.y);
+  assert.equal(rider!.y + rider!.h, ledge.y);
+  assert.equal(rider!.vy, 0);
+});

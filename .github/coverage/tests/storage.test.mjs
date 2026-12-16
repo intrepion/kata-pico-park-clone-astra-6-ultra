@@ -14,6 +14,8 @@ test("only valid level/time/star scores restore; storage failure preserves playa
   assert.deepEqual(readProgress(), defaults);
   stored = "true";
   assert.deepEqual(readProgress(), defaults);
+  stored = JSON.stringify({ mode: "coop", muted: true, scores: "removed" });
+  assert.deepEqual(readProgress(), { mode: "coop", muted: true, scores: {} });
   stored = JSON.stringify({
     mode: "solo",
     muted: true,

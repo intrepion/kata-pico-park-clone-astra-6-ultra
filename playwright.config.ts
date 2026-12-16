@@ -10,6 +10,9 @@ export default defineConfig({
   use: {
     baseURL: "http://127.0.0.1:4179",
     trace: "retain-on-failure",
+    launchOptions: {
+      chromiumSandbox: process.env.COVERAGE_LOCAL_SANDBOX === "1",
+    },
     screenshot: "only-on-failure",
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],

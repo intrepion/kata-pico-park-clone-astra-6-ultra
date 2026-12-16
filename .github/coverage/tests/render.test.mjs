@@ -70,5 +70,15 @@ test("Canvas command stream preserves puzzle state, presents inactive and active
     );
     assert.notDeepEqual(draw(state), active);
   }
+  const tall = createGame();
+  tall.level = { ...tall.level, platforms: [{ x: 0, y: 280, w: 200, h: 120 }] };
+  assert.ok(
+    draw(tall).some(
+      (command) =>
+        command[0] === "fillRect" &&
+        command[1] === "#91ac88" &&
+        command[3] === 357,
+    ),
+  );
   assert.ok(gates > 0 && bridges > 0 && hazards > 0);
 });
